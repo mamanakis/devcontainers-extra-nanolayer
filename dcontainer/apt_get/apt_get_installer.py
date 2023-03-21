@@ -1,23 +1,23 @@
-import platform
-from typing import List, Optional
+from typing import Dict, List, Optional
 
-from dcontainer.utils.sudo_invoker import SudoInvoker
+from dcontainer.utils.invoker import Invoker
+from dcontainer.utils.linux_information_desk import LinuxInformationDesk
 
 
 class AptGetInstaller:
     class PPASOnNonUbuntu(Exception):
         pass
 
-    class AptGetUpdateFailed(SudoInvoker.SudoInvokerException):
+    class AptGetUpdateFailed(Invoker.InvokerException):
         pass
 
-    class AddPPAsFailed(SudoInvoker.SudoInvokerException):
+    class AddPPAsFailed(Invoker.InvokerException):
         pass
 
-    class RemovePPAsFailed(SudoInvoker.SudoInvokerException):
+    class RemovePPAsFailed(Invoker.InvokerException):
         pass
 
-    class CleanUpFailed(SudoInvoker.SudoInvokerException):
+    class CleanUpFailed(Invoker.InvokerException):
         pass
 
     @staticmethod
@@ -28,61 +28,100 @@ class AptGetInstaller:
                 ppas[ppa_idx] = f"ppa:{ppa}"
         return ppas
 
-    @staticmethod
+    @classmethod
+    def is_ubuntu(cls) -> bool:
+        return (
+            LinuxInformationDesk.get_release_id()
+            == LinuxInformationDesk.LinuxReleaseID.ubuntu
+        )
+
+    @classmethod
+    def is_debian_like(cls) -> bool:
+        return (
+            LinuxInformationDesk.get_release_id(id_like=True)
+            == LinuxInformationDesk.LinuxReleaseID.ubuntu
+        )
+
+    @classmethod
     def install(
+        cls,
         packages: List[str],
         ppas: Optional[List[str]] = None,
-        force_ppas_on_non_ubuntu: bool = True,
+        force_ppas_on_non_ubuntu: bool = False,
         remove_ppas_on_completion: bool = True,
         remove_cache_on_completion: bool = True,
     ) -> None:
-        if (
-            ppas
-            and not "ubuntu" in platform.version().lower()
-            and not force_ppas_on_non_ubuntu
-        ):
-            raise AptGetInstaller.PPASOnNonUbuntu()
+        assert (
+            cls.is_debian_like()
+        ), "apt-get should be used on debian-like linux distribution (debian, ubuntu, raspian  etc)"
 
-        normalized_ppas = AptGetInstaller.normalize_ppas(ppas)
+        if ppas and not cls.is_ubuntu() and not force_ppas_on_non_ubuntu:
+            raise cls.PPASOnNonUbuntu()
+
+        normalized_ppas = cls.normalize_ppas(ppas)
+
+        software_properties_common_installed = False
 
         try:
-            SudoInvoker.invoke(
+            Invoker.invoke(
                 command="apt-get update -y",
-                exception_class=AptGetInstaller.AptGetUpdateFailed,
+                raise_on_failure=True,
+                exception_class=cls.AptGetUpdateFailed,
             )
 
             if ppas:
-                SudoInvoker.invoke(
-                    command="apt-get install -y software-properties-common",
-                    exception_class=AptGetInstaller.AddPPAsFailed,
-                )
-
-                for ppa in normalized_ppas:
-                    SudoInvoker.invoke(
-                        command=f"add-apt-repository -y {ppa}",
-                        exception_class=AptGetInstaller.AddPPAsFailed,
+                if (
+                    Invoker.invoke(
+                        "dpkg -s software-properties-common", raise_on_failure=False
+                    )
+                    != 0
+                ):
+                    Invoker.invoke(
+                        command="apt install -y software-properties-common",
+                        raise_on_failure=True,
+                        exception_class=cls.AddPPAsFailed,
                     )
 
-                SudoInvoker.invoke(
+                    software_properties_common_installed = True
+
+                for ppa in normalized_ppas:
+                    Invoker.invoke(
+                        command=f"add-apt-repository -y {ppa}",
+                        raise_on_failure=True,
+                        exception_class=cls.AddPPAsFailed,
+                    )
+
+                Invoker.invoke(
                     command="apt-get update -y",
-                    exception_class=AptGetInstaller.AptGetUpdateFailed,
+                    raise_on_failure=True,
+                    exception_class=cls.AptGetUpdateFailed,
                 )
 
-            SudoInvoker.invoke(
+            Invoker.invoke(
                 command=f"apt-get install -y --no-install-recommends {' '.join(packages)}",
-                exception_class=AptGetInstaller.AptGetUpdateFailed,
+                raise_on_failure=True,
+                exception_class=cls.AptGetUpdateFailed,
             )
 
         finally:
             if remove_ppas_on_completion:
                 for ppa in normalized_ppas:
-                    SudoInvoker.invoke(
+                    Invoker.invoke(
                         command=f"add-apt-repository -y --remove {ppa}",
-                        exception_class=AptGetInstaller.RemovePPAsFailed,
+                        raise_on_failure=True,
+                        exception_class=cls.RemovePPAsFailed,
+                    )
+
+                if software_properties_common_installed:
+                    Invoker.invoke(
+                        command="apt -y remove software-properties-common",
+                        raise_on_failure=True,
+                        exception_class=cls.RemovePPAsFailed,
                     )
 
             if remove_cache_on_completion:
-                SudoInvoker.invoke(
+                Invoker.invoke(
                     command="rm -rf /var/lib/apt/lists/*",
-                    exception_class=AptGetInstaller.CleanUpFailed,
+                    raise_on_failure=True,
+                    exception_class=cls.CleanUpFailed,
                 )
