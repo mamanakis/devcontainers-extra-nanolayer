@@ -2,7 +2,12 @@ name: release-publish-x86_64
 on: 
   workflow_dispatch:
   workflow_call:
-  
+
+permissions:
+  contents: write
+  discussions: write
+       
+
 jobs:
   start-runner:
     name: Start self-hosted EC2 runner
@@ -28,18 +33,19 @@ jobs:
           subnet-id: subnet-0106a8fd730d9d51a
           security-group-id: sg-0603c015125d85171
 
-  do-the-job:
-    name: Do the job on the runner
-    needs: start-runner # required to start the main job when the runner is ready
-    runs-on: ${{ needs.start-runner.outputs.label }} # run the job on the newly created runner
-    steps:
-      - name: Hello World
-        run: echo 'Hello World!'
+  release-publish-x86_64:
+    uses: ./.github/workflows/release-publish-for-arch.yaml
+    needs: start-runner
+    with:
+      triple_target: "x86_64-unknown-linux-gnu"
+      binary_name: "dcontainer"
+      runner: ${{ needs.start-runner.outputs.label }}
+        
   stop-runner:
     name: Stop self-hosted EC2 runner
     needs:
       - start-runner # required to get output from the start-runner job
-      - do-the-job # required to wait when the main job is done
+      - release-publish-x86_64 # required to wait when the main job is done
     runs-on: ubuntu-latest
     if: ${{ always() }} # required to stop the runner even if the error happened in the previous jobs
     steps:
