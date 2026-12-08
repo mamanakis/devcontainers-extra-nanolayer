@@ -1,0 +1,109 @@
+import io
+import tarfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from nanolayer.installers.gh_release.gh_release_installer import GHReleaseInstaller
+from nanolayer.installers.gh_release.resolvers.asset_resolver import AssetResolver
+from nanolayer.installers.gh_release.resolvers.binary_resolver import BinaryResolver
+from nanolayer.installers.gh_release.resolvers.release_resolver import ReleaseResolver
+
+
+def _create_tar_gz(archive_path: Path, members: list[tuple[str, bytes, int]]) -> None:
+    with tarfile.open(archive_path, "w:gz") as tar:
+        for name, content, mode in members:
+            info = tarfile.TarInfo(name=name)
+            info.size = len(content)
+            info.mode = mode
+            tar.addfile(info, io.BytesIO(content))
+
+
+def test_binary_resolver_ignores_completion_files_and_prefers_bin_dir(
+    tmp_path: Path,
+) -> None:
+    archive_path = tmp_path / "buf-Linux-x86_64.tar.gz"
+    _create_tar_gz(
+        archive_path,
+        [
+            # Completion script has same filename 'buf' (even if marked executable)
+            ("buf/etc/bash_completion.d/buf", b"# bash completion\n", 0o755),
+            ("buf/share/zsh/site-functions/_buf", b"# zsh completion\n", 0o644),
+            ("buf/share/man/man1/buf.1", b"manpage\n", 0o644),
+            ("buf/bin/buf", b"#!/bin/sh\necho buf-bin\n", 0o755),
+            ("buf/bin/protoc-gen-buf-breaking", b"#!/bin/sh\n", 0o755),
+            ("buf/bin/protoc-gen-buf-lint", b"#!/bin/sh\n", 0o755),
+        ],
+    )
+
+    resolved = BinaryResolver.resolve(
+        str(archive_path),
+        ["buf", "protoc-gen-buf-breaking", "protoc-gen-buf-lint"],
+    )
+    assert resolved == [
+        "buf/bin/buf",
+        "buf/bin/protoc-gen-buf-breaking",
+        "buf/bin/protoc-gen-buf-lint",
+    ]
+
+
+def test_gh_release_defaults_lib_name_to_first_binary_when_multiple_given(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    archive_bytes_io = io.BytesIO()
+    with tarfile.open(fileobj=archive_bytes_io, mode="w:gz") as tar:
+        for rel_name in (
+            "buf/etc/bash_completion.d/buf",
+            "buf/bin/buf",
+            "buf/bin/protoc-gen-buf-lint",
+        ):
+            payload = f"#!/bin/sh\necho {rel_name}\n".encode("utf-8")
+            info = tarfile.TarInfo(name=rel_name)
+            info.size = len(payload)
+            info.mode = 0o755
+            tar.addfile(info, io.BytesIO(payload))
+    archive_bytes = archive_bytes_io.getvalue()
+
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    monkeypatch.setattr(
+        ReleaseResolver,
+        "resolve",
+        classmethod(
+            lambda cls, asked_version, repo, release_tag_regex=None, use_github_api=False, prerelease=False: "v1.50.0"
+        ),
+    )
+    monkeypatch.setattr(
+        AssetResolver,
+        "resolve",
+        classmethod(
+            lambda cls, **kwargs: SimpleNamespace(
+                name="buf-Linux-x86_64.tar.gz",
+                browser_download_url="https://example.com/buf-Linux-x86_64.tar.gz",
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        GHReleaseInstaller,
+        "_get_asset",
+        classmethod(lambda cls, url, headers=None: archive_bytes),
+    )
+
+    bin_dir = tmp_path / "bin"
+    lib_dir = tmp_path / "lib"
+
+    # Issue #6: lib_name is omitted even though multiple binary_names are passed
+    GHReleaseInstaller.install(
+        repo="bufbuild/buf",
+        binary_names=["buf", "protoc-gen-buf-lint"],
+        bin_location=bin_dir,
+        lib_location=lib_dir,
+    )
+
+    assert (lib_dir / "buf" / "buf" / "bin" / "buf").is_file()
+    assert (bin_dir / "buf").resolve() == (
+        lib_dir / "buf" / "buf" / "bin" / "buf"
+    ).resolve()
+    assert (bin_dir / "protoc-gen-buf-lint").resolve() == (
+        lib_dir / "buf" / "buf" / "bin" / "protoc-gen-buf-lint"
+    ).resolve()

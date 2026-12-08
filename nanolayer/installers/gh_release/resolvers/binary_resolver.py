@@ -1,9 +1,15 @@
+import re
 import stat
 
 from nanolayer.installers.gh_release.utils.archive import Archive
 
 
 class BinaryResolver:
+    NON_BINARY_PATH_REGEX = re.compile(
+        r"(?i)(?:^|/)(?:etc|bash_completion\.d|completions?|zsh|fish|man|man\d+|docs?|share)(?:/|$)"
+    )
+    BIN_DIR_PATH_REGEX = re.compile(r"(?i)(?:^|/)(?:s?bin)/[^/]+$")
+
     class IsExecutableFilter:
         @staticmethod
         def _is_owner_executable(permissions: int) -> bool:
@@ -48,19 +54,38 @@ class BinaryResolver:
                 for binary_name in binary_names:
                     target_member_names = archive_file.names_by_filename(binary_name)
                     if len(target_member_names) > 1:
-                        # Try narrowing it down to a single binary using filters
+                        non_aux_matches = [
+                            m
+                            for m in target_member_names
+                            if not cls.NON_BINARY_PATH_REGEX.search(m)
+                        ]
+                        if non_aux_matches:
+                            target_member_names = non_aux_matches
+
+                    if len(target_member_names) > 1:
+                        # Try narrowing it down using executable bit
                         filtered_target_member_names = list(
                             filter(
                                 cls.IsExecutableFilter(archive_file),
                                 target_member_names,
                             )
                         )
+                        if filtered_target_member_names:
+                            target_member_names = filtered_target_member_names
 
-                        if len(filtered_target_member_names) != 1:
-                            raise cls.BinaryResolverError(
-                                f"multiple binary matches were found in archive: {target_member_names}"
-                            )
-                        target_member_names = filtered_target_member_names
+                    if len(target_member_names) > 1:
+                        bin_dir_matches = [
+                            m
+                            for m in target_member_names
+                            if cls.BIN_DIR_PATH_REGEX.search(m)
+                        ]
+                        if len(bin_dir_matches) == 1:
+                            target_member_names = bin_dir_matches
+
+                    if len(target_member_names) > 1:
+                        raise cls.BinaryResolverError(
+                            f"multiple binary matches were found in archive: {target_member_names}"
+                        )
 
                     if len(target_member_names) == 0:
                         raise cls.BinaryResolverError(
