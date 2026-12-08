@@ -40,7 +40,15 @@ def nanolayer_binary() -> Path:
     return binary_path
 
 
-def test_binary_in_bare_bookworm_container(nanolayer_binary: Path) -> None:
+def test_binary_in_bare_container(nanolayer_binary: Path) -> None:
+    smoke_image = os.environ.get("NANOLAYER_SMOKE_IMAGE", "debian:bookworm-slim")
+    is_alpine = "alpine" in smoke_image.lower()
+    pkg_install_cmd = (
+        "nanolayer install apk bash,jq,ca-certificates"
+        if is_alpine
+        else "nanolayer install apt jq,ca-certificates"
+    )
+
     docker_cmd = [
         "docker",
         "run",
@@ -57,17 +65,17 @@ def test_binary_in_bare_bookworm_container(nanolayer_binary: Path) -> None:
 
     docker_cmd.extend(
         [
-            "debian:bookworm-slim",
+            smoke_image,
             "sh",
             "-euxc",
             (
                 "nanolayer --version && "
-                "nanolayer install apt jq,ca-certificates && "
+                f"{pkg_install_cmd} && "
                 "jq --version && "
                 "nanolayer install gh-release upx/upx upx --version latest && "
                 "upx --version && "
-                'nanolayer install devcontainer-feature '
-                'ghcr.io/devcontainers-extra/features/bash-command:1.0.0 '
+                "nanolayer install devcontainer-feature "
+                "ghcr.io/devcontainers-extra/features/bash-command:1.0.0 "
                 '--option command="echo nanolayer-ok"'
             ),
         ]
