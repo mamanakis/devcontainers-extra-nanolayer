@@ -217,11 +217,12 @@ def test_gh_release_install(
     flags: str,
     docker_platform: str,
 ) -> None:
-    pythonpath = get_container_pythonpath()
+    pythonpath = get_container_pythonpath(image=image, docker_platform=docker_platform)
     full_test_command = (
+        f'PYTHON_BIN="$(command -v python3)" && '
         f"if command -v sudo >/dev/null 2>&1; then SUDO=sudo; else SUDO=; fi && "
-        f"$SUDO env PYTHONPATH={pythonpath} "
-        f"python3 -m nanolayer install gh-release {repo} {target} {flags} "
+        f'$SUDO env PATH="$PATH" GITHUB_TOKEN="${{GITHUB_TOKEN:-}}" PYTHONPATH={pythonpath} '
+        f'"$PYTHON_BIN" -m nanolayer install gh-release {repo} {target} {flags} '
         f"&& {test_command}"
     )
 

@@ -12,22 +12,6 @@ from typing import Optional
 
 REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 
-def get_container_pythonpath() -> str:
-    container_repo_dir = get_container_repo_dir()
-    mount_prefix = f"/mnt/{platform.node()}"
-    paths = [container_repo_dir]
-
-    for site_dir in site.getsitepackages() + [site.getusersitepackages()]:
-        if site_dir and os.path.isdir(site_dir):
-            mapped = os.path.join(mount_prefix, site_dir.lstrip("/"))
-            if mapped not in paths:
-                paths.append(mapped)
-
-    return ":".join(paths)
-
-def get_container_repo_dir() -> str:
-    target_mounts_location = f"/mnt/{platform.node()}"
-    return os.path.join(target_mounts_location, REPO_ROOT.strip("/"))
 
 def _host_docker_platform() -> str:
     machine = platform.machine().lower()
@@ -36,6 +20,39 @@ def _host_docker_platform() -> str:
     if machine in ("aarch64", "arm64"):
         return "linux/arm64"
     return f"linux/{machine}"
+
+
+def _needs_native_deps(image: str, docker_platform: str = "linux/amd64") -> bool:
+    host_py = f"python:{sys.version_info.major}.{sys.version_info.minor}"
+    return (
+        "alpine" in image.lower()
+        or host_py not in image.lower()
+        or docker_platform != _host_docker_platform()
+    )
+
+
+def get_container_pythonpath(
+    image: str = "", docker_platform: str = "linux/amd64"
+) -> str:
+    container_repo_dir = get_container_repo_dir()
+    paths = [container_repo_dir]
+
+    if image and _needs_native_deps(image, docker_platform):
+        return ":".join(paths)
+
+    mount_prefix = f"/mnt/{platform.node()}"
+    for site_dir in site.getsitepackages() + [site.getusersitepackages()]:
+        if site_dir and os.path.isdir(site_dir):
+            mapped = os.path.join(mount_prefix, site_dir.lstrip("/"))
+            if mapped not in paths:
+                paths.append(mapped)
+
+    return ":".join(paths)
+
+
+def get_container_repo_dir() -> str:
+    target_mounts_location = f"/mnt/{platform.node()}"
+    return os.path.join(target_mounts_location, REPO_ROOT.strip("/"))
 
 
 def _write_executable(path: Path, content: str) -> None:
@@ -74,8 +91,8 @@ def _generate_test_feature(
         shutil.copyfile(requirements_file, src_dir / "requirements.txt")
         install_lines.append(
             "if ! python3 -m pip --version >/dev/null 2>&1; then "
-            'if command -v apk >/dev/null 2>&1; then apk add --no-cache py3-pip; '
-            'elif command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends python3-pip; '
+            "if command -v apk >/dev/null 2>&1; then apk add --no-cache python3 py3-pip; "
+            "elif command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends python3 python3-pip; "
             'else echo "No supported package manager found to install pip" >&2; exit 1; fi; '
             "fi"
         )
@@ -99,7 +116,8 @@ def _generate_test_feature(
         json.dumps(scenarios_json, indent=4), encoding="utf-8"
     )
 
-    test_sh = f"#!/bin/sh\nset -e\n{test_command.replace('\r', '')}\n"
+    cleaned_cmd = test_command.replace("\r", "")
+    test_sh = f"#!/bin/sh\nset -e\n{cleaned_cmd}\n"
     (test_dir / "test_.sh").write_bytes(test_sh.encode("utf-8"))
 
 
@@ -116,12 +134,7 @@ def execute_current_python_in_container(
     mounts: list[dict[str, str]] = []
     target_mounts_location = f"/mnt/{platform.node()}"
 
-    host_py = f"python:{sys.version_info.major}.{sys.version_info.minor}"
-    needs_native_deps = (
-        "alpine" in image.lower()
-        or host_py not in image.lower()
-        or docker_platform != _host_docker_platform()
-    )
+    needs_native_deps = _needs_native_deps(image, docker_platform)
 
     if not needs_native_deps:
         for global_site_package in site.getsitepackages():

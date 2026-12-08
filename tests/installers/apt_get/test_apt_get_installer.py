@@ -55,11 +55,12 @@ def test_apt_get_install(
     expected_result: int,
     docker_platform: str,
 ) -> None:
-    pythonpath = get_container_pythonpath()
+    pythonpath = get_container_pythonpath(image=image, docker_platform=docker_platform)
     full_test_command = (
+        f'PYTHON_BIN="$(command -v python3)" && '
         f"if command -v sudo >/dev/null 2>&1; then SUDO=sudo; else SUDO=; fi && "
-        f"$SUDO env PYTHONPATH={pythonpath} python3 -m nanolayer install apt-get "
-        f"{packages} {additional_flags} && {test_command}"
+        f'$SUDO env PATH="$PATH" GITHUB_TOKEN="${{GITHUB_TOKEN:-}}" PYTHONPATH={pythonpath} '
+        f'"$PYTHON_BIN" -m nanolayer install apt-get {packages} {additional_flags} && {test_command}'
     )
 
     assert expected_result == execute_current_python_in_container(
