@@ -107,12 +107,9 @@ class GHReleaseInstaller:
         filter_assets_by_platform: bool = True,
         filter_assets_by_misc: bool = True,
         filter_assets_by_bitness: bool = True,
+        prerelease: bool = False,
     ) -> None:
         if lib_name is None or lib_name == "":
-            if len(binary_names) > 1:
-                raise ValueError(
-                    "If multiple binary names given, lib name has to be given as well"
-                )
             lib_name = binary_names[0]
 
         if "linux" not in platform.system().lower():
@@ -139,7 +136,10 @@ class GHReleaseInstaller:
 
         # Will raise an exception if release for the requested version does not exist
         release_version = ReleaseResolver.resolve(
-            asked_version=version, repo=repo, release_tag_regex=release_tag_regex
+            asked_version=version,
+            repo=repo,
+            release_tag_regex=release_tag_regex,
+            prerelease=prerelease,
         )
 
         try:
@@ -160,6 +160,7 @@ class GHReleaseInstaller:
                 repo=repo,
                 release_tag_regex=release_tag_regex,
                 use_github_api=True,
+                prerelease=prerelease,
             )
             resolved_asset = AssetResolver.resolve(
                 repo=repo,

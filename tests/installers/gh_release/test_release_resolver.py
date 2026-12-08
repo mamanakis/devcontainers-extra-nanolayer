@@ -1,5 +1,10 @@
+import io
+import json
+from contextlib import contextmanager
+
 import pytest
 
+from nanolayer.installers.gh_release.resolvers import release_resolver
 from nanolayer.installers.gh_release.resolvers.release_resolver import ReleaseResolver
 
 
@@ -24,3 +29,51 @@ def test_get_latest_git_version_tag_mixed_v_prefix(
     )
 
     assert ReleaseResolver.get_latest_git_version_tag("astral-sh/ruff") == expected
+
+def test_get_latest_git_version_tag_skips_prereleases_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tags = ["v32.0", "v32.1", "v33.0-rc1", "v33.0-rc2", "v31.0-beta.1"]
+    monkeypatch.setattr(
+        ReleaseResolver,
+        "get_version_tags",
+        classmethod(lambda cls, repo, release_tag_regex=None: tags),
+    )
+
+    assert (
+        ReleaseResolver.get_latest_git_version_tag("protocolbuffers/protobuf")
+        == "v32.1"
+    )
+    assert (
+        ReleaseResolver.get_latest_git_version_tag(
+            "protocolbuffers/protobuf", prerelease=True
+        )
+        == "v33.0-rc2"
+    )
+
+
+def test_get_latest_release_tag_skips_prerelease_and_draft_entries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payload = [
+        {"tag_name": "v33.0-draft", "prerelease": False, "draft": True},
+        {"tag_name": "v33.0-rc1", "prerelease": True, "draft": False},
+        {"tag_name": "v32.1", "prerelease": False, "draft": False},
+        {"tag_name": "v31.0", "prerelease": False, "draft": False},
+    ]
+
+    @contextmanager
+    def _fake_urlopen(url: str):
+        yield io.BytesIO(json.dumps(payload).encode("utf-8"))
+
+    monkeypatch.setattr(release_resolver, "github_urlopen", _fake_urlopen)
+
+    assert (
+        ReleaseResolver.get_latest_release_tag("protocolbuffers/protobuf") == "v32.1"
+    )
+    assert (
+        ReleaseResolver.get_latest_release_tag(
+            "protocolbuffers/protobuf", prerelease=True
+        )
+        == "v33.0-rc1"
+    )
