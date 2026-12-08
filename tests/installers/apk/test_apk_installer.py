@@ -35,7 +35,7 @@ def test_apk_install(
     expected_result: int,
     docker_platform: str,
 ) -> None:
-    pythonpath = get_container_pythonpath()
+    pythonpath = get_container_pythonpath(image=image, docker_platform=docker_platform)
     full_test_command = (
         f"PYTHONPATH={pythonpath} python3 -m nanolayer install apk {packages} "
         f"&& {test_command}"
