@@ -4,8 +4,6 @@ import sys
 import typer
 
 from nanolayer.cli.install import app as install_app
-from nanolayer.utils.analytics import setup_analytics
-from nanolayer.utils.settings import NanolayerSettings
 from nanolayer.utils.version import (
     resolve_own_package_version,
     resolve_own_release_version,
@@ -40,8 +38,7 @@ def version(
         False, "--release-version", callback=release_version_callback, is_eager=True
     ),
 ) -> None:
-    if NanolayerSettings().enable_analytics:
-        setup_analytics()
+    pass
 
 
 def main() -> None:
