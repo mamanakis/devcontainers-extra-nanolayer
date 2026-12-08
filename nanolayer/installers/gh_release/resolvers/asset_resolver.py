@@ -16,17 +16,21 @@ logger = logging.getLogger(__name__)
 
 class AssetResolver:
     ARCH_REGEX_MAP = {
-        LinuxInformationDesk.Architecture.ARMV5: r"([Aa][Rr][Mm]v5)",
-        LinuxInformationDesk.Architecture.ARMV6: r"([Aa][Rr][Mm]v6)",
-        LinuxInformationDesk.Architecture.ARMV7: r"([Aa][Rr][Mm]v7)",
-        LinuxInformationDesk.Architecture.ARMHF: r"([Aa][Rr][Mm]hf)",
-        LinuxInformationDesk.Architecture.I386: r"(i386|\-386|_386)",
-        LinuxInformationDesk.Architecture.I686: r"(i686|\-686|_686)",
-        LinuxInformationDesk.Architecture.ARM32: r"([Aa]rm32|ARM32|[Aa]rmel|ARMEL|[Ee]abi(hf)?|EABI(HF)?)",
-        LinuxInformationDesk.Architecture.ARM64: r"([Aa]rm64|ARM64|[Aa]arch64|AARCH64)",
-        LinuxInformationDesk.Architecture.S390: r"(s390x|s390)",
-        LinuxInformationDesk.Architecture.PPC64: r"(\-ppc|ppc64|PPC64|_ppc)",
-        LinuxInformationDesk.Architecture.x86_64: r"([Aa]md64|\-x64|x64|x86[_-]64)",
+        LinuxInformationDesk.Architecture.ARMV5: r"(?i)(armv5)",
+        LinuxInformationDesk.Architecture.ARMV6: r"(?i)(armv6)",
+        LinuxInformationDesk.Architecture.ARMV7: r"(?i)(armv7)",
+        LinuxInformationDesk.Architecture.ARMHF: r"(?i)(armhf)",
+        LinuxInformationDesk.Architecture.I386: r"(?i)(i386|\-386|_386|x86[_-]32)",
+        LinuxInformationDesk.Architecture.I686: r"(?i)(i686|\-686|_686)",
+        LinuxInformationDesk.Architecture.ARM32: r"(?i)(arm32|armel|armeb|armv8l|eabi(hf)?)",
+        LinuxInformationDesk.Architecture.ARM64: r"(?i)(arm[_-]?64|aarch[_-]?64)",
+        LinuxInformationDesk.Architecture.S390: r"(?i)(s390x|s390[_-]?64|s390)",
+        LinuxInformationDesk.Architecture.PPC64: r"(?i)(\-ppc|_ppc|ppc(le)?[_-]?64(le)?|powerpc(64)?(le)?)",
+        LinuxInformationDesk.Architecture.RISCV64: r"(?i)(riscv64|riscv)",
+        LinuxInformationDesk.Architecture.LOONGARCH64: r"(?i)(loongarch64|loong64)",
+        LinuxInformationDesk.Architecture.MIPS: r"(?i)(mips64(el)?|mips(el)?)",
+        LinuxInformationDesk.Architecture.SPARC: r"(?i)(sparc64|sparc)",
+        LinuxInformationDesk.Architecture.x86_64: r"(?i)(amd64|\-x64|x64|x86[_-]64)",
     }
 
     class PlatformType(Enum):
@@ -50,11 +54,15 @@ class AssetResolver:
     }
 
     PLATFORM_REGEX_MAP = {
-        PlatformType.WINDOWS: r"(windows|Windows|WINDOWS|win32|\-win\-|\.msi$|.msixbundle$|\.exe$)",
-        PlatformType.LINUX: r"([Ll]inux)",
-        PlatformType.ANDROID: r"([Aa]ndroid)",
-        PlatformType.OSX: r"([Mm]ac[Oo][Ss]|[Mm]ac\-[Oo][Ss]|\-osx\-|_osx_|[Dd]arwin|\.dmg)",
-        PlatformType.ILLUMOS: r"([Ii]llumos|[Oo]mni[oO][sS]|[Oo]pen[Ii]ndiana|[Tt]ribblix)",
+        PlatformType.WINDOWS: r"(?i)(windows|win32|win64|\-win\-|\.msi$|\.msixbundle$|\.exe$)",
+        PlatformType.LINUX: r"(?i)(linux)",
+        PlatformType.ANDROID: r"(?i)(android)",
+        PlatformType.OSX: r"(?i)(macos|mac[_-]os|(?:^|[_.-])osx(?:[_.-]|$|64|32)|darwin|\.dmg$)",
+        PlatformType.ILLUMOS: r"(?i)(illumos|omnios|openindiana|tribblix)",
+        PlatformType.SOLARIS: r"(?i)(solaris|sunos)",
+        PlatformType.FREEBSD: r"(?i)(freebsd)",
+        PlatformType.NETBSD: r"(?i)(netbsd|openbsd|dragonfly)",
+        PlatformType.WASI: r"(?i)(wasi)",
     }
 
     DISTRO_REGEX_MAP = {

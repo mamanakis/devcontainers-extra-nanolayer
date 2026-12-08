@@ -49,6 +49,10 @@ class LinuxInformationDesk:
         I686 = "i686"
         PPC64 = "ppc64"
         S390 = "s390"
+        RISCV64 = "riscv64"
+        LOONGARCH64 = "loongarch64"
+        MIPS = "mips"
+        SPARC = "sparc"
         OTHER = "other"
 
     @classmethod
@@ -76,6 +80,14 @@ class LinuxInformationDesk:
             return cls.Architecture.ARM32
         if "s390" in architecture:
             return cls.Architecture.S390
+        if "riscv64" in architecture:
+            return cls.Architecture.RISCV64
+        if "loongarch64" in architecture or "loong64" in architecture:
+            return cls.Architecture.LOONGARCH64
+        if "mips" in architecture:
+            return cls.Architecture.MIPS
+        if "sparc" in architecture:
+            return cls.Architecture.SPARC
         return cls.Architecture.OTHER
 
     class LinuxReleaseID(Enum):
