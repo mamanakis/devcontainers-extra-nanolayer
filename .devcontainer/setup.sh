@@ -7,7 +7,7 @@ npm install -g @devcontainers/cli
 
 # 2. Install nanolayer in editable mode with dev & PyInstaller tooling
 python3 -m pip install --upgrade pip
-python3 -m pip install packaging setuptools-scm pyinstaller
+python3 -m pip install setuptools wheel packaging setuptools-scm pyinstaller
 python3 -m pip install --no-build-isolation -e '.[dev]'
 
 # 3. Register multi-arch binfmt handlers via tonistiigi/binfmt only if missing
