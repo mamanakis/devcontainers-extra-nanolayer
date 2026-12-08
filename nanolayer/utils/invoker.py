@@ -1,12 +1,9 @@
 import io
 import os
-import sys
 import shutil
+import subprocess
+import sys
 from typing import Optional, Type
-
-import invoke
-from nanolayer.utils.invoker_patch import apply_invoke_bytes_to_read_patch
-apply_invoke_bytes_to_read_patch()
 
 
 # Some processes print UTF-8 while container stdout/stderr may default to ASCII,
@@ -43,10 +40,11 @@ class Invoker:
         clean_history: bool = True,
         envs: Optional[dict[str, str]] = None,
     ) -> int:
-        apply_invoke_bytes_to_read_patch()
         Invoker.check_root_privileges()
 
-        env = dict(envs) if envs is not None else {}
+        env = os.environ.copy()
+        if envs is not None:
+            env.update(envs)
         if clean_history:
             env["HISTFILE"] = "/dev/null"
 
@@ -54,25 +52,18 @@ class Invoker:
 
         shell = shutil.which("bash") or "/bin/sh"
 
-        response = invoke.run(
+        print(command, flush=True)
+        result = subprocess.run(
             command,
-            shell=shell,
-            out_stream=sys.stdout,
-            err_stream=sys.stderr,
-            pty=True,
-            warn=True,
-            echo=True,
+            shell=True,
+            executable=shell,
             env=env,
+            check=False,
         )
 
-        if response is None:
-            if raise_on_failure:
-                raise exception_class(command=command, error="No result returned")
-            return 1
-
-        if raise_on_failure and not response.ok:
+        if raise_on_failure and result.returncode != 0:
             raise exception_class(
-                command=command, error=f"Return Code: {response.return_code}"
+                command=command, error=f"Return Code: {result.returncode}"
             )
 
-        return response.return_code
+        return result.returncode

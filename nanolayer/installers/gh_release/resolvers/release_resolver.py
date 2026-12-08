@@ -1,12 +1,10 @@
 import json
 import logging
+import os
 import re
 import shutil
+import subprocess
 from typing import Optional
-
-import invoke
-from nanolayer.utils.invoker_patch import apply_invoke_bytes_to_read_patch
-apply_invoke_bytes_to_read_patch()
 
 from natsort import natsorted
 
@@ -29,17 +27,23 @@ class ReleaseResolver:
     def get_version_tags(
         cls, repo: str, release_tag_regex: Optional[str] = None
     ) -> list[str]:
-        apply_invoke_bytes_to_read_patch()
-        response = invoke.run(
-            f"GIT_TERMINAL_PROMPT=0 git ls-remote --tags https://github.com/{repo}",
-            pty=True,
-            hide=True,
-            warn=True,
+        if not cls._git_exists():
+            return []
+
+        env = os.environ.copy()
+        env["GIT_TERMINAL_PROMPT"] = "0"
+
+        response = subprocess.run(
+            ["git", "ls-remote", "--tags", f"https://github.com/{repo}"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
         )
-        if response and response.ok:
+        if response.returncode == 0:
             matches = [
                 re.findall(cls.GIT_VERSION_TAG_REGEX, line.strip())
-                for line in response.stdout.split("\n")
+                for line in response.stdout.splitlines()
             ]
             # merge match tuples into a full version string
             stringified_matches = [match[0] for match in matches if len(match) == 1]
