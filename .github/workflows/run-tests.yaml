@@ -78,7 +78,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python -m pytest -s -v ${{ matrix.config.subtest_dir }}
+          python -m pytest -s -v --cov=nanolayer --cov-report=term-missing ${{ matrix.config.subtest_dir }}
 
   binary-smoke-test:
     needs: [changes]
