@@ -25,6 +25,16 @@ class CompressedFile(object):
     def open(self):
         return None
 
+    def close(self) -> None:
+        if self.accessor is not None:
+            self.accessor.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
 
 class ZIPFile(CompressedFile):
     magic = b"\x50\x4b\x03\x04"

@@ -180,7 +180,7 @@ class OCIFeatureInstaller:
 
         for option_name, option_obj in options_definitions.items():
             if (option_name not in options) or (options[option_name] == ""):
-                options[option_name] = option_obj.__root__.default
+                options[option_name] = option_obj.root.default
         return options
 
     @classmethod

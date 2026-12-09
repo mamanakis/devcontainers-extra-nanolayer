@@ -1,6 +1,42 @@
 [build-system]
-requires = ["setuptools", "wheel", "setuptools-scm", "packaging"]
+requires = ["setuptools>=70.0.0", "setuptools-scm>=8.0.0"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "nanolayer"
+dynamic = ["version", "dependencies", "optional-dependencies"]
+description = "Keep container layers as small as possible by cleaning up installation leftovers"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "devcontainers-extra" },
+]
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/devcontainers-extra/nanolayer"
+Repository = "https://github.com/devcontainers-extra/nanolayer"
+Issues = "https://github.com/devcontainers-extra/nanolayer/issues"
+
+[project.scripts]
+nanolayer = "nanolayer.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["nanolayer*"]
+
+[tool.setuptools.package-data]
+nanolayer = ["py.typed"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+optional-dependencies = { dev = { file = ["requirements-dev.txt"] } }
+
+[tool.setuptools_scm]
 
 [tool.pytest.ini_options]
 markers = [

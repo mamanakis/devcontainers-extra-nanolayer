@@ -127,3 +127,7 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Repomix / XML repository snapshots
+repomix-output.*
+nanolayer.xml
