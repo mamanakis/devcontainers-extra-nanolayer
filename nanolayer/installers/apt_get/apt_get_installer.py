@@ -1,9 +1,11 @@
+import logging
 import tempfile
-import warnings
 from typing import List, Optional, Tuple
 
 from nanolayer.utils.invoker import Invoker
 from nanolayer.utils.linux_information_desk import LinuxInformationDesk
+
+logger = logging.getLogger(__name__)
 
 
 class AptGetInstaller:
@@ -60,7 +62,7 @@ class AptGetInstaller:
             ppas = []
 
         if ppas and not cls.is_ubuntu() and not force_ppas_on_non_ubuntu:
-            warnings.warn(
+            logger.warning(
                 "ppas are ignored on non-ubuntu distros!\n in order to include them anyway use the --force-ppas-on-non-ubuntu flag"
             )
             ppas = []
