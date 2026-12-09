@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 from typing import Optional
+from urllib.error import HTTPError
 
 from natsort import natsorted
 
@@ -144,6 +145,18 @@ class ReleaseResolver:
         return shutil.which("git") is not None
 
     @classmethod
+    def _release_tag_exists(cls, repo: str, tag: str) -> bool:
+        try:
+            with github_urlopen(
+                f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+            ):
+                return True
+        except HTTPError as e:
+            if e.code == 404:
+                return False
+            raise
+
+    @classmethod
     def resolve(
         cls,
         asked_version: str,
@@ -161,11 +174,21 @@ class ReleaseResolver:
                 repo, release_tag_regex, prerelease=prerelease
             )
 
-        versions = cls.get_version_tags(repo, release_tag_regex)
-        if asked_version in versions:
-            return asked_version
-        if f"v{asked_version}" in versions:
-            return f"v{asked_version}"
+        if cls._git_exists() and not use_github_api:
+            versions = cls.get_version_tags(repo, release_tag_regex)
+            if asked_version in versions:
+                return asked_version
+            if f"v{asked_version}" in versions:
+                return f"v{asked_version}"
+        else:
+            for candidate in (asked_version, f"v{asked_version}"):
+                if (
+                    release_tag_regex is not None
+                    and re.match(release_tag_regex, candidate) is None
+                ):
+                    continue
+                if cls._release_tag_exists(repo, candidate):
+                    return candidate
 
         raise cls.ReleaseResolverError(
             f"Could not find a release for asked version: {asked_version}"
