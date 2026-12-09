@@ -32,7 +32,7 @@ def _validate_args(value: Optional[List[str]]) -> Optional[List[str]]:
 def install_devcontainer_feature(
     feature: str,
     option: Optional[List[str]] = typer.Option(None, callback=_validate_args),
-    remote_user: Optional[str] = typer.Option(None, callback=_validate_args),
+    remote_user: Optional[str] = typer.Option(None),
     env: Optional[List[str]] = typer.Option(None, callback=_validate_args),
     verbose: bool = False,
     invoke_entrypoint: bool = False,

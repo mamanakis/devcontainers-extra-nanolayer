@@ -21,6 +21,12 @@ setup(
     author="devcontainers-extra",
     use_scm_version=True,
     packages=find_packages(exclude=("tests", "tests.*")),
+    package_data={"nanolayer": ["py.typed"]},
+    python_requires=">=3.12",
+    long_description=(Path(__file__).resolve().parent / "README.md").read_text(
+        encoding="utf-8"
+    ),
+    long_description_content_type="text/markdown",
     install_requires=load_requirements("requirements.txt"),
     extras_require={
         "dev": load_requirements("requirements-dev.txt"),
