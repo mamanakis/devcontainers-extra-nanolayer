@@ -138,14 +138,14 @@ nanolayer --release-version  # Corresponding GitHub release tag (e.g. v0.6.0)
 
 ## Development & Testing
 
-Inside the provided `.devcontainer` (or a Linux host with Python 3.10+, Docker, Buildx/QEMU, and `@devcontainers/cli`):
+Inside the provided `.devcontainer` (or a Linux host with Python 3.12+, Docker, Buildx/QEMU, and `@devcontainers/cli`):
 
 ```shell
 # Install in editable mode with dev dependencies
 python3 -m pip install --no-build-isolation -e '.[dev]'
 
 # Run unit tests
-python3 -m pytest tests/cli tests/utils tests/installers/devcontainer_feature tests/installers/gh_release/test_asset_resolver.py tests/installers/gh_release/test_binary_resolver.py tests/installers/gh_release/test_release_resolver.py
+python3 -m pytest tests/utils tests/installers/gh_release/test_asset_resolver.py tests/installers/gh_release/test_binary_resolver.py tests/installers/gh_release/test_release_resolver.py
 
 # Run packaging validation (build + twine check + local pypiserver install)
 python3 -m pytest -m packaging -v tests/test_packaging.py
