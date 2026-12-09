@@ -1,6 +1,7 @@
 import io
 import json
 from contextlib import contextmanager
+from urllib.error import HTTPError
 
 import pytest
 
@@ -77,3 +78,22 @@ def test_get_latest_release_tag_skips_prerelease_and_draft_entries(
         )
         == "v33.0-rc1"
     )
+
+
+def test_resolve_pinned_version_without_git_uses_github_api(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ReleaseResolver, "_git_exists", classmethod(lambda cls: False))
+
+    @contextmanager
+    def _fake_urlopen(url: str):
+        if url.endswith("/releases/tags/v1.2.3"):
+            yield io.BytesIO(b'{"tag_name": "v1.2.3"}')
+            return
+        raise HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+
+    monkeypatch.setattr(release_resolver, "github_urlopen", _fake_urlopen)
+
+    assert ReleaseResolver.resolve("1.2.3", "example/repo") == "v1.2.3"
+    with pytest.raises(ReleaseResolver.ReleaseResolverError):
+        ReleaseResolver.resolve("9.9.9", "example/repo")
