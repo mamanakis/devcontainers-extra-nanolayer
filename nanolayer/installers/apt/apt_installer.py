@@ -1,5 +1,5 @@
 import tempfile
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from nanolayer.installers.apt_get.apt_get_installer import AptGetInstaller
 from nanolayer.utils.invoker import Invoker
@@ -7,15 +7,6 @@ from nanolayer.utils.linux_information_desk import LinuxInformationDesk
 
 
 class AptInstaller:
-    @staticmethod
-    def _parse_env_file(path: str) -> Dict[str, str]:
-        with open(path, "r") as f:
-            return dict(
-                tuple(line.replace("\n", "").split("="))
-                for line in f.readlines()
-                if not line.startswith("#")
-            )
-
     @classmethod
     def is_debian_like(cls) -> bool:
         return (

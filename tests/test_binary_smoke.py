@@ -29,6 +29,8 @@ def nanolayer_binary() -> Path:
             "nanolayer",
             "--copy-metadata",
             "nanolayer",
+            "--specpath",
+            str(repo_root / "build"),
             "--clean",
             "nanolayer/__main__.py",
         ],

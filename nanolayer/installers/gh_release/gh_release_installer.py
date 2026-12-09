@@ -203,7 +203,7 @@ class GHReleaseInstaller:
                     logger.warning(
                         "asset recognized as a %s file", compressed_file.mime_type
                     )
-                    with open(final_binary_locations[0], "wb") as f:
+                    with compressed_file, open(final_binary_locations[0], "wb") as f:
                         f.write(compressed_file.accessor.read())
 
                 cls._recursive_chmod(final_binary_locations[0], cls.BIN_PERMISSIONS)

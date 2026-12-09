@@ -180,7 +180,7 @@ class OCIRegistry:
                 oci_input=oci_input, layer_num=layer_num, output_file=layer_file
             )
             with tarfile.open(layer_file, "r") as tar:
-                tar.extractall(output_dir)
+                tar.extractall(output_dir, filter="tar")
 
     @staticmethod
     def get_manifest(oci_input: str) -> Dict[str, Any]:
