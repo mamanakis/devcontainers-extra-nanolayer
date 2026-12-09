@@ -53,7 +53,10 @@ def test_aptitude_install(
         f'PYTHON_BIN="$(command -v python3)" && '
         f"if command -v sudo >/dev/null 2>&1; then SUDO=sudo; else SUDO=; fi && "
         f'$SUDO env PATH="$PATH" GITHUB_TOKEN="${{GITHUB_TOKEN:-}}" PYTHONPATH={pythonpath} '
-        f'"$PYTHON_BIN" -m nanolayer install aptitude {packages} {ppas_cmd} && {test_command}'
+        f'BEFORE_LISTS="$(ls -A /var/lib/apt/lists 2>/dev/null || true)" && '
+        f'"$PYTHON_BIN" -m nanolayer install aptitude {packages} {ppas_cmd} && '
+        f'AFTER_LISTS="$(ls -A /var/lib/apt/lists 2>/dev/null || true)" && '
+        f'[ "$BEFORE_LISTS" = "$AFTER_LISTS" ] && {test_command}'
     )
 
     assert expected_result == execute_current_python_in_container(
