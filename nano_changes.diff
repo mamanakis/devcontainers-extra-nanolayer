@@ -1,0 +1,120 @@
+diff --git a/nanolayer/utils/github.py b/nanolayer/utils/github.py
+--- a/nanolayer/utils/github.py
++++ b/nanolayer/utils/github.py
+@@ -1,21 +1,61 @@
+ import os
++import urllib.error
+ import urllib.request
++from pathlib import Path
+ from typing import Optional
+ 
++GITHUB_TOKEN_ENV_VARS = ("GITHUB_TOKEN", "GH_TOKEN")
++GITHUB_TOKEN_SECRET_PATHS = (
++    "/run/secrets/GITHUB_TOKEN",
++    "/run/secrets/GH_TOKEN",
++    "/run/secrets/github_token",
++)
+ 
+-def get_github_headers(extra_headers: Optional[dict[str, str]] = None) -> dict[str, str]:
++
++def resolve_github_token() -> Optional[str]:
++    for env_name in GITHUB_TOKEN_ENV_VARS:
++        value = os.environ.get(env_name, "").strip()
++        if value:
++            return value
++
++    for secret_file in GITHUB_TOKEN_SECRET_PATHS:
++        secret_path = Path(secret_file)
++        try:
++            if secret_path.is_file():
++                value = secret_path.read_text(encoding="utf-8").strip()
++                if value:
++                    return value
++        except OSError:
++            continue
++
++    return None
++
++
++def get_github_headers(
++    extra_headers: Optional[dict[str, str]] = None,
++    include_auth: bool = True,
++) -> dict[str, str]:
+     headers = {
+         "Accept": "application/vnd.github+json",
+         "User-Agent": "nanolayer",
+     }
+-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+-    if token:
+-        headers["Authorization"] = f"Bearer {token}"
++    if include_auth:
++        token = resolve_github_token()
++        if token:
++            headers["Authorization"] = f"Bearer {token}"
+     if extra_headers:
+         headers.update(extra_headers)
+     return headers
+ 
+ 
+ def github_urlopen(url: str, extra_headers: Optional[dict[str, str]] = None):
+-    request = urllib.request.Request(url=url, headers=get_github_headers(extra_headers))
+-    return urllib.request.urlopen(request)  # nosec
++    headers = get_github_headers(extra_headers, include_auth=True)
++    request = urllib.request.Request(url=url, headers=headers)
++    try:
++        return urllib.request.urlopen(request)  # nosec
++    except urllib.error.HTTPError as exc:
++        if exc.code == 401 and "Authorization" in headers:
++            fallback_headers = get_github_headers(extra_headers, include_auth=False)
++            fallback_req = urllib.request.Request(url=url, headers=fallback_headers)
++            return urllib.request.urlopen(fallback_req)  # nosec
++        raise
+diff --git a/nanolayer/installers/devcontainer_feature/oci_feature_installer.py b/nanolayer/installers/devcontainer_feature/oci_feature_installer.py
+--- a/nanolayer/installers/devcontainer_feature/oci_feature_installer.py
++++ b/nanolayer/installers/devcontainer_feature/oci_feature_installer.py
+@@ -10,6 +10,7 @@
+     Feature,
+ )
+ from nanolayer.installers.devcontainer_feature.oci_feature import OCIFeature
++from nanolayer.utils.github import resolve_github_token
+ from nanolayer.utils.invoker import Invoker
+ from nanolayer.utils.linux_information_desk import LinuxInformationDesk
+ from nanolayer.utils.settings import (
+@@ -131,7 +132,13 @@
+ 
+             command += f"./{cls._FEATURE_ENTRYPOINT}"
+ 
+-            Invoker.invoke(command)
++            secret_envs: Dict[str, str] = {}
++            github_token = resolve_github_token()
++            if github_token:
++                secret_envs.setdefault("GITHUB_TOKEN", github_token)
++                secret_envs.setdefault("GH_TOKEN", github_token)
++
++            Invoker.invoke(command, envs=secret_envs or None)
+ 
+             cls._set_envs(feature_obj)
+ 
+diff --git a/nanolayer/installers/gh_release/gh_release_installer.py b/nanolayer/installers/gh_release/gh_release_installer.py
+--- a/nanolayer/installers/gh_release/gh_release_installer.py
++++ b/nanolayer/installers/gh_release/gh_release_installer.py
+@@ -42,7 +42,7 @@
+         req_headers = dict(headers) if headers is not None else {}
+         hostname = (urllib.parse.urlparse(url).hostname or "").lower()
+ 
+-        if hostname in ("github.com", "api.github.com"):
++        if hostname == "api.github.com":
+             req_headers.setdefault("Accept", "application/octet-stream")
+             with github_urlopen(url, extra_headers=req_headers) as response:
+                 return response.read()
+diff --git a/tests/helpers.py b/tests/helpers.py
+--- a/tests/helpers.py
++++ b/tests/helpers.py
+@@ -179,6 +179,7 @@
+     github_token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+     if github_token:
+         container_env["GITHUB_TOKEN"] = github_token
++        container_env["GH_TOKEN"] = github_token
+ 
+     requirements_file = (
+         Path(working_tree_dir, "requirements.txt") if needs_native_deps else None
