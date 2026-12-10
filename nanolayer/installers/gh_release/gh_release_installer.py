@@ -42,7 +42,7 @@ class GHReleaseInstaller:
         req_headers = dict(headers) if headers is not None else {}
         hostname = (urllib.parse.urlparse(url).hostname or "").lower()
 
-        if hostname in ("github.com", "api.github.com"):
+        if hostname == "api.github.com":
             req_headers.setdefault("Accept", "application/octet-stream")
             with github_urlopen(url, extra_headers=req_headers) as response:
                 return response.read()

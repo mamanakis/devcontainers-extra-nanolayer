@@ -179,6 +179,7 @@ def execute_current_python_in_container(
     github_token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if github_token:
         container_env["GITHUB_TOKEN"] = github_token
+        container_env["GH_TOKEN"] = github_token
 
     requirements_file = (
         Path(working_tree_dir, "requirements.txt") if needs_native_deps else None

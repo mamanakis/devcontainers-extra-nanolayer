@@ -10,6 +10,7 @@ from nanolayer.installers.devcontainer_feature.models.devcontainer_feature impor
     Feature,
 )
 from nanolayer.installers.devcontainer_feature.oci_feature import OCIFeature
+from nanolayer.utils.github import resolve_github_token
 from nanolayer.utils.invoker import Invoker
 from nanolayer.utils.linux_information_desk import LinuxInformationDesk
 from nanolayer.utils.settings import (
@@ -131,7 +132,13 @@ class OCIFeatureInstaller:
 
             command += f"./{cls._FEATURE_ENTRYPOINT}"
 
-            Invoker.invoke(command)
+            secret_envs: Dict[str, str] = {}
+            github_token = resolve_github_token()
+            if github_token:
+                secret_envs.setdefault("GITHUB_TOKEN", github_token)
+                secret_envs.setdefault("GH_TOKEN", github_token)
+
+            Invoker.invoke(command, envs=secret_envs or None)
 
             cls._set_envs(feature_obj)
 
