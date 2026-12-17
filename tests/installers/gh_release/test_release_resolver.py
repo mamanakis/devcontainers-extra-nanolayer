@@ -97,3 +97,60 @@ def test_resolve_pinned_version_without_git_uses_github_api(
     assert ReleaseResolver.resolve("1.2.3", "example/repo") == "v1.2.3"
     with pytest.raises(ReleaseResolver.ReleaseResolverError):
         ReleaseResolver.resolve("9.9.9", "example/repo")
+
+
+@pytest.mark.parametrize("use_github_api", [False, True], ids=["git-tags", "github-releases"])
+def test_latest_filters_tag_family_before_selecting_channel(monkeypatch, use_github_api):
+    repo = "example/multi-product"
+    family = r"^cli-"
+    tags = [
+        "desktop-v9.0.0", "cli-v2.0.0-rc.1+build.7", "cli-v2.0.0-rc.2",
+        "cli-v1.9.0-experimental.1",
+    ]
+    releases = [{"tag_name": tag} for tag in tags]
+    releases.append({"tag_name": "cli-v99.0.0", "draft": True})
+
+    def fake_git(args, **kwargs):
+        assert args == ["git", "ls-remote", "--tags", f"https://github.com/{repo}"]
+        return release_resolver.subprocess.CompletedProcess(
+            args, 0, stdout="".join(f"{'a' * 40}\trefs/tags/{tag}\n" for tag in tags)
+        )
+
+    @contextmanager
+    def fake_api(url):
+        base = f"https://api.github.com/repos/{repo}/releases"
+        if url == base:
+            yield io.BytesIO(json.dumps(releases).encode())
+        elif url.startswith(base + "/tags/"):
+            tag = url.removeprefix(base + "/tags/")
+            for release in releases:
+                if release["tag_name"] == tag:
+                    yield io.BytesIO(json.dumps(release).encode())
+                    return
+            raise HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+        else:
+            raise AssertionError(f"unexpected API request: {url}")
+
+    monkeypatch.setattr(ReleaseResolver, "_git_exists", classmethod(lambda cls: True))
+    monkeypatch.setattr(release_resolver.subprocess, "run", fake_git)
+    monkeypatch.setattr(release_resolver, "github_urlopen", fake_api)
+
+    with pytest.raises(ReleaseResolver.ReleaseResolverError, match=r"No stable .*example/multi-product") as error:
+        ReleaseResolver.resolve("latest", repo, family, use_github_api=use_github_api)
+    assert repr(family) in str(error.value)
+    assert ReleaseResolver.resolve(
+        "latest", repo, family, use_github_api=use_github_api, prerelease=True,
+    ) == "cli-v2.0.0-rc.2"
+    assert ReleaseResolver.resolve(
+        tags[1], repo, family, use_github_api=use_github_api,
+    ) == tags[1]
+    if use_github_api:
+        with pytest.raises(ReleaseResolver.ReleaseResolverError, match="cli-v99.0.0"):
+            ReleaseResolver.resolve("cli-v99.0.0", repo, family, use_github_api=True)
+        # A prerelease can have no prerelease marker in its Git tag.
+        releases.append({"tag_name": "cli-v3.0.0", "prerelease": True})
+    tags.append("cli-v1.0.0")
+    releases.append({"tag_name": "cli-v1.0.0"})
+    assert ReleaseResolver.resolve(
+        "latest", repo, family, use_github_api=use_github_api,
+    ) == "cli-v1.0.0"

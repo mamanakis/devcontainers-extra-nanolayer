@@ -153,6 +153,7 @@ class GHReleaseInstaller:
                 filter_assets_by_bitness=filter_assets_by_bitness,
                 filter_assets_by_platform=filter_assets_by_platform,
                 filter_assets_by_misc=filter_assets_by_misc,
+                stable_only=version == "latest" and not prerelease,
             )
         except AssetResolver.NoReleaseError:
             release_version = ReleaseResolver.resolve(
@@ -171,6 +172,7 @@ class GHReleaseInstaller:
                 filter_assets_by_bitness=filter_assets_by_bitness,
                 filter_assets_by_platform=filter_assets_by_platform,
                 filter_assets_by_misc=filter_assets_by_misc,
+                stable_only=version == "latest" and not prerelease,
             )
 
         logger.warning("resolved asset: %s", resolved_asset.name)
@@ -184,6 +186,11 @@ class GHReleaseInstaller:
                 url=resolved_asset.browser_download_url, target=temp_asset_path
             )
             if not Archive.is_archive(str(temp_asset_path)):
+                if len(binary_names) > 1:
+                    raise cls.GHReleaseInstallerError(
+                        f"Asset {resolved_asset.name!r} is not an archive; "
+                        "install separate assets in separate commands."
+                    )
                 from nanolayer.installers.gh_release.utils.compressed_file import (
                     get_compressed_file,
                 )
@@ -191,11 +198,6 @@ class GHReleaseInstaller:
                 compressed_file = get_compressed_file(temp_asset_path)
                 if compressed_file is None:
                     logger.warning("asset recognized as a binary")
-
-                    if len(binary_names) > 1:
-                        raise cls.GHReleaseInstallerError(
-                            "multiple binary names given but the resolved asset is a single binary file"
-                        )
 
                     # assumes regular binary
                     shutil.copyfile(temp_asset_path, final_binary_locations[0])

@@ -1,3 +1,4 @@
+import gzip
 import io
 import tarfile
 from pathlib import Path
@@ -9,6 +10,7 @@ from nanolayer.installers.gh_release.gh_release_installer import GHReleaseInstal
 from nanolayer.installers.gh_release.resolvers.asset_resolver import AssetResolver
 from nanolayer.installers.gh_release.resolvers.binary_resolver import BinaryResolver
 from nanolayer.installers.gh_release.resolvers.release_resolver import ReleaseResolver
+from nanolayer.utils.linux_information_desk import LinuxInformationDesk
 
 
 def _create_tar_gz(archive_path: Path, members: list[tuple[str, bytes, int]]) -> None:
@@ -107,3 +109,60 @@ def test_gh_release_defaults_lib_name_to_first_binary_when_multiple_given(
     assert (bin_dir / "protoc-gen-buf-lint").resolve() == (
         lib_dir / "buf" / "buf" / "bin" / "protoc-gen-buf-lint"
     ).resolve()
+
+
+@pytest.mark.parametrize("metadata_flag", ["draft", "prerelease"])
+def test_stable_install_rechecks_git_tag_release_metadata(monkeypatch, tmp_path, metadata_flag):
+    def fake_latest(cls, repo, release_tag_regex=None, prerelease=False):
+        assert release_tag_regex == "^cli-"
+        assert not prerelease
+        return "cli-v2", "cli-v1"
+
+    monkeypatch.setattr(ReleaseResolver, "_git_exists", classmethod(lambda cls: True))
+    monkeypatch.setattr(
+        ReleaseResolver, "get_latest_git_version_tag",
+        classmethod(lambda cls, *args, **kwargs: fake_latest(cls, *args, **kwargs)[0]),
+    )
+    monkeypatch.setattr(
+        ReleaseResolver, "get_latest_release_tag",
+        classmethod(lambda cls, *args, **kwargs: fake_latest(cls, *args, **kwargs)[1]),
+    )
+    checked_tags = []
+
+    def metadata(cls, repo, tag):
+        checked_tags.append(tag)
+        if tag == "cli-v2":
+            return {metadata_flag: True, "assets": []}
+        return {"assets": [{"name": "tool", "browser_download_url": "https://example.com/tool", "size": 9}]}
+
+    desk = LinuxInformationDesk
+    monkeypatch.setattr(desk, "get_architecture", classmethod(lambda cls: desk.Architecture.x86_64))
+    monkeypatch.setattr(desk, "get_release_id", classmethod(lambda cls, id_like=False: desk.LinuxReleaseID.debian))
+    monkeypatch.setattr(AssetResolver, "_get_release_dict", classmethod(metadata))
+    monkeypatch.setattr(GHReleaseInstaller, "_get_asset", classmethod(lambda cls, url: b"#!/bin/sh\n"))
+    bin_location = tmp_path / "bin"
+    GHReleaseInstaller.install(
+        "example/multi-product", ["tool"], release_tag_regex="^cli-",
+        bin_location=bin_location, lib_location=tmp_path / "lib",
+    )
+    assert checked_tags == ["cli-v2", "cli-v1"]
+    assert (bin_location / "tool").read_bytes() == b"#!/bin/sh\n"
+
+
+def test_single_compressed_file_cannot_satisfy_multiple_binaries(monkeypatch, tmp_path):
+    monkeypatch.setattr(ReleaseResolver, "resolve", classmethod(lambda cls, **kw: "v1"))
+    monkeypatch.setattr(
+        AssetResolver, "resolve", classmethod(lambda cls, **kw: SimpleNamespace(
+            name="tool.gz", browser_download_url="https://example.com/tool.gz",
+        )),
+    )
+    monkeypatch.setattr(
+        GHReleaseInstaller, "_get_asset", classmethod(lambda cls, url: gzip.compress(b"tool")),
+    )
+    bin_location = tmp_path / "bin"
+    with pytest.raises(GHReleaseInstaller.GHReleaseInstallerError, match=r"'tool\.gz' is not an archive"):
+        GHReleaseInstaller.install(
+            "example/tool", ["tool", "other"], bin_location=bin_location,
+            lib_location=tmp_path / "lib",
+        )
+    assert list(bin_location.iterdir()) == []

@@ -82,6 +82,35 @@ Key options:
 - `--force`: Overwrite existing target binaries/libraries.
 - `--no-filter-assets-by-architecture` / `--no-filter-assets-by-platform` / `--no-filter-assets-by-misc` / `--no-filter-assets-by-bitness`: Disable specific built-in asset filters.
 
+`latest` looks only in the requested tag family. By default it reports an error
+when there is no stable candidate, rather than selecting a prerelease.
+`--prerelease` includes prereleases in the candidates; an explicit prerelease
+version pin does not require it. Git tags can only be checked by name; GitHub
+release metadata is used to exclude drafts and, for stable `latest`, prereleases.
+
+`--asset-regex` narrows filenames; even a unique match must pass enabled checks.
+`--no-filter-assets-by-architecture` disables architecture checks and preferences;
+`--no-filter-assets-by-bitness` disables explicit bitness checks;
+`--no-filter-assets-by-platform` disables OS and ABI checks and platform, ABI, and
+distro preferences; `--no-filter-assets-by-misc` disables sidecar and package
+exclusions (it does not add support for installing packages). Use these switches
+only if you have independently verified the selected asset.
+
+Bare `arm` is not treated as ARM64. Explicit GNU/glibc names are rejected on
+known musl targets, including Alpine. On glibc, a musl label alone does not prove
+a dynamic musl dependency, so such builds remain eligible but rank behind
+matching glibc or ABI-neutral names. Unmarked Linux payloads and portable scripts
+remain eligible when no marker rules them out; absence of a marker is not proof
+of compatibility or static linking. Selection uses filenames, not an ELF or
+archive-content compatibility check.
+
+Same-target archive formats and variants (for example baseline, profiling, or
+FIPS) are not ranked. If multiple candidates survive, use `--asset-regex` to
+name the intended asset. Multiple executable names in one command must come
+from a single archive; nanolayer checks the archive for those members. If
+filenames indicate separate components, install them in separate commands, or
+use `--asset-regex` to point to a verified shared archive if one exists.
+
 ### 2. Debian / Ubuntu Packages (`apt-get`, `apt`, `aptitude`)
 
 Installs packages with `--no-install-recommends` (for `apt-get` and `apt`), cleans archives, removes temporary PPAs and PPA helper packages, and restores `/var/lib/apt/lists` to its pre-run state:
