@@ -185,7 +185,7 @@ ALPINE_IMAGE = "python:3.14-alpine"
             DEBIAN_IMAGE,
             "Azure/apiops",
             "extractor",
-            r"--asset-regex '^extractor-linux-.+\.zip$' --no-filter-assets-by-platform",
+            r"--asset-regex '^extractor-linux-.+\.zip$'",
             "linux/amd64",
         ),
         (
@@ -194,7 +194,7 @@ ALPINE_IMAGE = "python:3.14-alpine"
             DEBIAN_IMAGE,
             "Azure/apiops",
             "extractor",
-            r"--asset-regex '^extractor-linux-.+\.zip$' --no-filter-assets-by-platform",
+            r"--asset-regex '^extractor-linux-.+\.zip$'",
             "linux/arm64",
         ),
         (
