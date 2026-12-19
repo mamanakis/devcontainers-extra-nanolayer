@@ -16,8 +16,6 @@ logger = logging.getLogger(__name__)
 
 app = typer.Typer(pretty_exceptions_show_locals=False, pretty_exceptions_short=False)
 
-app.command()
-
 
 def _validate_args(value: Optional[List[str]]) -> Optional[List[str]]:
     if value is not None:

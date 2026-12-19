@@ -37,8 +37,11 @@ def test_apk_install(
 ) -> None:
     pythonpath = get_container_pythonpath(image=image, docker_platform=docker_platform)
     full_test_command = (
-        f"PYTHONPATH={pythonpath} python3 -m nanolayer install apk {packages} "
-        f"&& {test_command}"
+        f'BEFORE_CACHE="$(ls -A /var/cache/apk 2>/dev/null || true)" && '
+        f"PYTHONPATH={pythonpath} python3 -m nanolayer install apk {packages} && "
+        f'AFTER_CACHE="$(ls -A /var/cache/apk 2>/dev/null || true)" && '
+        f'[ "$BEFORE_CACHE" = "$AFTER_CACHE" ] && '
+        f"{test_command}"
     )
 
     assert expected_result == execute_current_python_in_container(

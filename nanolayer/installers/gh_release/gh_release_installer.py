@@ -175,7 +175,7 @@ class GHReleaseInstaller:
                 stable_only=version == "latest" and not prerelease,
             )
 
-        logger.warning("resolved asset: %s", resolved_asset.name)
+        logger.info("resolved asset: %s", resolved_asset.name)
 
         with tempfile.TemporaryDirectory() as tempdir:
             tempdir_path = Path(tempdir)
@@ -197,21 +197,21 @@ class GHReleaseInstaller:
 
                 compressed_file = get_compressed_file(temp_asset_path)
                 if compressed_file is None:
-                    logger.warning("asset recognized as a binary")
+                    logger.info("asset recognized as a binary")
 
                     # assumes regular binary
                     shutil.copyfile(temp_asset_path, final_binary_locations[0])
                 else:
-                    logger.warning(
+                    logger.info(
                         "asset recognized as a %s file", compressed_file.mime_type
                     )
-                    with open(final_binary_locations[0], "wb") as f:
+                    with compressed_file, open(final_binary_locations[0], "wb") as f:
                         f.write(compressed_file.accessor.read())
 
                 cls._recursive_chmod(final_binary_locations[0], cls.BIN_PERMISSIONS)
 
             else:
-                logger.warning("asset recognized as an archive file")
+                logger.info("asset recognized as an archive file")
 
                 archive_member_names = BinaryResolver.resolve(
                     str(temp_asset_path), binary_names
@@ -219,20 +219,20 @@ class GHReleaseInstaller:
                 assert len(archive_member_names) == len(
                     binary_names
                 ), "amount of resolved archive members does not match the amount of binary names given"
-                logger.warning(
+                logger.info(
                     "binary members found in archive are: %s", str(archive_member_names)
                 )
 
                 with Archive(str(temp_asset_path)) as archive_file:
                     if len(archive_file.get_file_members()) > len(binary_names):
-                        logger.warning(
+                        logger.info(
                             "archive recognized as library (contains additional files outside of requested binaries)"
                         )
                         # In case other files in same dir, assume lib dir.
                         # extracting to lib location and soft link the target into bin location
                         target_lib_location = resolved_lib_location.joinpath(lib_name)
 
-                        logger.warning(
+                        logger.info(
                             "extracting %s into %s",
                             resolved_asset.name,
                             target_lib_location,
@@ -268,7 +268,7 @@ class GHReleaseInstaller:
                             lib_binary_location = target_lib_location.joinpath(
                                 archive_member_name
                             )
-                            logger.warning(
+                            logger.info(
                                 "linking %s to %s",
                                 lib_binary_location,
                                 final_binary_location,
@@ -291,7 +291,7 @@ class GHReleaseInstaller:
                                 archive_member_name, str(temp_extraction_path)
                             )
                             if archive_member_name != binary_name:
-                                logger.warning(
+                                logger.info(
                                     "renaming %s to %s",
                                     archive_member_name,
                                     binary_name,

@@ -55,7 +55,9 @@ class OCIFeature:
                 oci_feature_ref=oci_feature_ref, output_dir=extraction_dir
             )
 
-            feature_json_path = (
-                Path(extraction_dir) / OCIFeature.DEVCONTAINER_JSON_FILENAME
+            feature_json_path = Path(
+                extraction_dir, OCIFeature.DEVCONTAINER_JSON_FILENAME
             )
-            return Feature.model_validate_json(feature_json_path.read_text(encoding="utf-8"))
+            return Feature.model_validate_json(
+                feature_json_path.read_text(encoding="utf-8")
+            )
