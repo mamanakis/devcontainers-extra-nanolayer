@@ -18,10 +18,12 @@ class ReleaseResolver:
     class ReleaseResolverError(Exception):
         pass
 
-    GIT_VERSION_TAG_REGEX = r"(?:tags\/)([0-9A-Za-z\-\_|.]+)\\?$"
+    GIT_VERSION_TAG_REGEX = r"(?:tags\/)([0-9A-Za-z+\-\_|.]+)\\?$"
     PRERELEASE_TAG_REGEX = re.compile(
-        r"(?i)(?:[-._](?:alpha|beta|rc|pre|preview|dev|nightly|canary|snapshot)(?:[-._]?\d+)*"
-        r"|\d(?:alpha|beta|rc)\d*)$"
+        r"(?i)(?:(?:^|[-._])(?:alpha|beta|rc|pre|preview|dev|nightly|canary|snapshot)(?:[-._]?\d+)*"
+        r"|\d(?:alpha|beta|rc)\d*"
+        r"|(?:^|[-._])v?\d+\.\d+\.\d+-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)"
+        r"(?:\+[0-9A-Za-z.-]+)?$"
     )
 
     @classmethod
@@ -92,17 +94,24 @@ class ReleaseResolver:
                 str(set(all_version_tags) - set(valid_versions)),
             )
 
+        if not valid_versions:
+            raise cls.ReleaseResolverError(
+                f"No valid Git version tags found "
+                f"for {repo} (tag regex: {release_tag_regex!r})"
+            )
+
         if not prerelease:
             stable_versions = [
                 v for v in valid_versions if not cls.is_prerelease_tag(v)
             ]
             if stable_versions:
                 valid_versions = stable_versions
-
-        if not valid_versions:
-            raise cls.ReleaseResolverError(
-                f"No valid git version tags found for repo: {repo}"
-            )
+            else:
+                logger.warning(
+                    "No stable Git version tags found for %s (tag regex: %r); falling back to prerelease",
+                    repo,
+                    release_tag_regex,
+                )
 
         return str(natsorted(valid_versions, key=cls._version_sort_key)[-1])
 
@@ -118,26 +127,35 @@ class ReleaseResolver:
         ) as response:
             release_dicts = json.loads(response.read())
 
-        filtered_dicts = [
-            r for r in release_dicts if not r.get("draft", False)
-        ]
-        if not prerelease:
-            stable_dicts = [
-                r
-                for r in filtered_dicts
-                if not r.get("prerelease", False)
-                and not cls.is_prerelease_tag(r["tag_name"])
-            ]
-            if stable_dicts:
-                filtered_dicts = stable_dicts
-
-        release_tags = [release_dict["tag_name"] for release_dict in filtered_dicts]
-        if release_tag_regex is not None:
-            release_tags = cls._filter_tags_by_regex(release_tags, release_tag_regex)
-        if not release_tags:
-            raise cls.ReleaseResolverError(
-                f"No release tags found for repo: {repo}"
+        # Scope to the requested product before selecting its channel.
+        candidates = [
+            release for release in release_dicts
+            if not release.get("draft", False)
+            and (
+                release_tag_regex is None
+                or re.match(release_tag_regex, release["tag_name"])
             )
+        ]
+        if not candidates:
+            raise cls.ReleaseResolverError(
+                f"No published release tags found "
+                f"for {repo} (tag regex: {release_tag_regex!r})"
+            )
+        if not prerelease:
+            stable_candidates = [
+                release for release in candidates
+                if not release.get("prerelease", False)
+                and not cls.is_prerelease_tag(release["tag_name"])
+            ]
+            if stable_candidates:
+                candidates = stable_candidates
+            else:
+                logger.warning(
+                    "No stable published release tags found for %s (tag regex: %r); falling back to prerelease",
+                    repo,
+                    release_tag_regex,
+                )
+        release_tags = [release["tag_name"] for release in candidates]
         return str(natsorted(release_tags, key=cls._version_sort_key)[-1])
 
     @classmethod
@@ -149,8 +167,8 @@ class ReleaseResolver:
         try:
             with github_urlopen(
                 f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
-            ):
-                return True
+            ) as response:
+                return not json.loads(response.read()).get("draft", False)
         except HTTPError as e:
             if e.code == 404:
                 return False

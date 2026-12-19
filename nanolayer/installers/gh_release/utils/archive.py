@@ -21,12 +21,16 @@ class Archive:
         return self._archive.get_member_permissions(member_name)
 
     def extract(self, member: str, path: str) -> None:
-        self._archive.extract(member, path)
+        if isinstance(self._archive, TarArchive):
+            self._archive.extract(member, path, filter="tar")
+        else:
+            self._archive.extract(member, path)
 
     def extractall(self, member: str) -> None:
-        self._archive.extractall(
-            member,
-        )
+        if isinstance(self._archive, TarArchive):
+            self._archive.extractall(member, filter="tar")
+        else:
+            self._archive.extractall(member)
 
     def __init__(self, name: str) -> None:
         if is_tarfile(name):

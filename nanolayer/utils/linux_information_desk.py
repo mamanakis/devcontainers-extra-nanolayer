@@ -103,8 +103,7 @@ class LinuxInformationDesk:
 
     @classmethod
     def _get_release_id_str(cls, id_like: bool = False) -> str:
-        assert cls.has_root_privileges()
-
+        # Reading OS metadata does not require elevated privileges.
         parsed_os_release = EnvFile.parse(cls.OS_RELEASE_PATH)
 
         if id_like:
@@ -130,8 +129,6 @@ class LinuxInformationDesk:
     def get_release_id(
         cls, id_like: bool = False
     ) -> Optional["LinuxInformationDesk.LinuxReleaseID"]:
-        assert cls.has_root_privileges()
-
         os_release_id = cls._get_release_id_str(id_like=id_like).lower()
 
         if "ubuntu" in os_release_id:

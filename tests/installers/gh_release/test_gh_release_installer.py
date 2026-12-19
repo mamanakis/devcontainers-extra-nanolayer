@@ -178,7 +178,7 @@ ALPINE_IMAGE = "python:3.14-alpine"
             DEBIAN_IMAGE,
             "PowerShell/PowerShell",
             "pwsh",
-            "",
+            r"--asset-regex '^powershell-[0-9]+\.[0-9]+\.[0-9]+-linux-x64\.tar\.gz$'",
             "linux/amd64",
         ),
         (
