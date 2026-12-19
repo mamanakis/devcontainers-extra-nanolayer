@@ -1,6 +1,8 @@
 import pytest
 from helpers import execute_current_python_in_container, get_container_pythonpath
 
+pytestmark = pytest.mark.integration
+
 DEBIAN_IMAGE = "mcr.microsoft.com/devcontainers/python:3.14-bookworm"
 ALPINE_IMAGE = "python:3.14-alpine"
 

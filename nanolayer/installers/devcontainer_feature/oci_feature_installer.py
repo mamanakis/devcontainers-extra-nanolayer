@@ -4,6 +4,7 @@ import pwd
 import sys
 import tempfile
 from pathlib import Path
+from shlex import quote
 from typing import Dict, Optional, Union
 
 from nanolayer.installers.devcontainer_feature.models.devcontainer_feature import (
@@ -58,15 +59,33 @@ class OCIFeatureInstaller:
                 "Installer must be run as root. Use sudo, su, or add 'USER root' to your Dockerfile before running this command."
             )
 
+        with tempfile.TemporaryDirectory() as tempdir:
+            OCIFeature.download_and_extract(
+                oci_feature_ref=feature_ref, output_dir=tempdir
+            )
+            feature_obj = OCIFeature.load_metadata(tempdir)
+            cls._install_staged_feature(
+                tempdir, feature_obj, options, envs, remote_user, verbose
+            )
+
+        if invoke_entrypoint and feature_obj.entrypoint is not None:
+            Invoker.invoke(feature_obj.entrypoint)
+
+    @classmethod
+    def _install_staged_feature(
+        cls,
+        tempdir: str,
+        feature_obj: Feature,
+        options: Optional[Dict[str, Union[str, bool]]],
+        envs: Optional[Dict[str, str]],
+        remote_user: Optional[str],
+        verbose: bool,
+    ) -> None:
         if options is None:
             options = {}
 
         if envs is None:
             envs = {}
-
-        feature_obj = OCIFeature.get_devcontainer_feature_obj(
-            oci_feature_ref=feature_ref
-        )
 
         options = cls._resolve_options(feature_obj=feature_obj, options=options)
         logger.info("resolved options: %s", str(options))
@@ -112,31 +131,23 @@ class OCIFeatureInstaller:
             ]
         )
 
-        with tempfile.TemporaryDirectory() as tempdir:
-            OCIFeature.download_and_extract(
-                oci_feature_ref=feature_ref, output_dir=tempdir
-            )
+        command = f"cd {quote(tempdir)} && chmod +x -R . && {env_variables_cmd} bash "
 
-            command = f"cd {tempdir} && chmod +x -R . && {env_variables_cmd} bash "
+        # will make sure it will get the env variable that are
+        # defined in various rc files
+        command += " -i "
 
-            # will make sure it will get the env variable that are
-            # defined in various rc files
-            command += " -i "
+        # most scripts assume non interactive (plain #!/bin/bash shebang),
+        # disabling history expansion will make scripts behave closer to non-interactive way
+        command += " +H "
 
-            # most scripts assume non interactive (plain #!/bin/bash shebang),
-            # disabling history expansion will make scripts behave closer to non-interactive way
-            command += " +H "
+        command += " -x " if verbose else ""
 
-            command += " -x " if verbose else ""
+        command += f"./{cls._FEATURE_ENTRYPOINT}"
 
-            command += f"./{cls._FEATURE_ENTRYPOINT}"
+        Invoker.invoke(command)
 
-            Invoker.invoke(command)
-
-            cls._set_envs(feature_obj)
-
-        if invoke_entrypoint and feature_obj.entrypoint is not None:
-            Invoker.invoke(feature_obj.entrypoint)
+        cls._set_envs(feature_obj)
 
     @classmethod
     def _set_envs(cls, feature: Feature) -> None:

@@ -6,6 +6,7 @@ import venv
 from pathlib import Path
 
 import pytest
+from packaging.utils import parse_wheel_filename
 
 pytestmark = pytest.mark.packaging
 
@@ -40,8 +41,11 @@ def test_build_upload_and_install_from_local_pypi(tmp_path: Path) -> None:
         check=True,
     )
 
-    built_files = [str(p) for p in dist_dir.iterdir()]
-    assert built_files, "Expected built distributions in dist_dir"
+    wheels = list(dist_dir.glob("*.whl"))
+    sdists = list(dist_dir.glob("*.tar.gz"))
+    assert len(wheels) == len(sdists) == 1, "Expected one wheel and one source distribution"
+    built_files = [str(wheels[0]), str(sdists[0])]
+    _, built_version, _, _ = parse_wheel_filename(wheels[0].name)
 
     # 2. Validate package metadata with twine
     subprocess.run(
@@ -98,10 +102,6 @@ def test_build_upload_and_install_from_local_pypi(tmp_path: Path) -> None:
         pip_exe = bin_dir / "pip"
         nanolayer_exe = bin_dir / "nanolayer"
 
-        # Extract the exact version from the built wheel (e.g. nanolayer-0.6.0rc4.dev0+...-py3-none-any.whl)
-        wheel_path = next(dist_dir.glob("*.whl"))
-        built_version = wheel_path.name.split("-")[1]
-
         subprocess.run(
             [
                 str(pip_exe),
@@ -123,10 +123,10 @@ def test_build_upload_and_install_from_local_pypi(tmp_path: Path) -> None:
             check=False,
         )
         assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
-        assert result.stdout.strip(), "Expected non-empty output from nanolayer --version"
+        assert result.stdout.strip() == str(built_version)
     finally:
         server.terminate()
         try:
             server.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            server.kill()
+            server.kill()            server.wait(timeout=5)

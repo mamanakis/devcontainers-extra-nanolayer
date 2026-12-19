@@ -4,6 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.pytest.ini_options]
 markers = [
+    "integration: uses a live service or Docker-backed installer environment",
     "binary: builds and smoke-tests the standalone PyInstaller binary in a bare container",
     "packaging: builds, validates, and installs the package via an ephemeral local pypiserver",
 ]

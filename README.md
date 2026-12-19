@@ -138,14 +138,17 @@ nanolayer --release-version  # Corresponding GitHub release tag (e.g. v0.6.0)
 
 ## Development & Testing
 
-Inside the provided `.devcontainer` (or a Linux host with Python 3.12+, Docker, Buildx/QEMU, and `@devcontainers/cli`):
+Use the provided `.devcontainer` or a Linux host with Python 3.12+. The unit suite needs neither Docker nor network access after dependency installation. The Docker-backed checks also need Docker, Buildx/QEMU, and `@devcontainers/cli`.
 
 ```shell
 # Install in editable mode with dev dependencies
 python3 -m pip install --no-build-isolation -e '.[dev]'
 
-# Run unit tests
-python3 -m pytest tests/utils tests/installers/gh_release/test_asset_resolver.py tests/installers/gh_release/test_binary_resolver.py tests/installers/gh_release/test_release_resolver.py
+# Run the offline unit suite (after dependencies are installed)
+python3 -m pytest -m 'not (integration or packaging or binary)'
+
+# Run live registry and Docker-backed installer checks
+python3 -m pytest -m integration
 
 # Run packaging validation (build + twine check + local pypiserver install)
 python3 -m pytest -m packaging -v tests/test_packaging.py

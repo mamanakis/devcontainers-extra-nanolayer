@@ -7,6 +7,9 @@ import pytest
 
 pytestmark = pytest.mark.binary
 
+# This release publishes static Linux binaries for both smoke-test architectures.
+UPX_SMOKE_VERSION = "v5.0.2"
+
 
 @pytest.fixture(scope="session")
 def nanolayer_binary() -> Path:
@@ -72,7 +75,7 @@ def test_binary_in_bare_container(nanolayer_binary: Path) -> None:
                 "nanolayer --version && "
                 f"{pkg_install_cmd} && "
                 "jq --version && "
-                "nanolayer install gh-release upx/upx upx --version latest && "
+                f"nanolayer install gh-release upx/upx upx --version {UPX_SMOKE_VERSION} && "
                 "upx --version && "
                 "nanolayer install devcontainer-feature "
                 "ghcr.io/devcontainers-extra/features/bash-command:1.0.0 "

@@ -1,6 +1,8 @@
 import pytest
 from helpers import execute_current_python_in_container, get_container_pythonpath
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.parametrize(
     "packages,additional_flags,test_command,image,expected_result,docker_platform",

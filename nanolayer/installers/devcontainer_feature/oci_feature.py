@@ -54,8 +54,11 @@ class OCIFeature:
             OCIFeature.download_and_extract(
                 oci_feature_ref=oci_feature_ref, output_dir=extraction_dir
             )
+            return OCIFeature.load_metadata(extraction_dir)
 
-            feature_json_path = (
-                Path(extraction_dir) / OCIFeature.DEVCONTAINER_JSON_FILENAME
-            )
-            return Feature.model_validate_json(feature_json_path.read_text(encoding="utf-8"))
+    @staticmethod
+    def load_metadata(extraction_dir: Union[str, Path]) -> Feature:
+        feature_json_path = Path(extraction_dir) / OCIFeature.DEVCONTAINER_JSON_FILENAME
+        return Feature.model_validate_json(
+            feature_json_path.read_text(encoding="utf-8")
+        )
