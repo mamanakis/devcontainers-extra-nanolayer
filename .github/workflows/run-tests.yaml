@@ -26,8 +26,6 @@ jobs:
               - 'tests/**'
               - '.github/workflows/run-tests.yaml'
               - 'pyproject.toml'
-              - 'setup.py'
-              - 'requirements*.txt'
 
   unit-tests:
     needs: [changes]
@@ -65,7 +63,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install packaging test dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -e '.[dev]'
       - name: Build, upload and test the installed CLI
         run: python -m pytest -m packaging -v tests/test_packaging.py
 
@@ -110,7 +108,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --upgrade build setuptools wheel setuptools-scm
-          pip install -r requirements.txt -r requirements-dev.txt
+          python -m pip install -e '.[dev]'
 
       - name: Run Docker-backed integration tests
         env:
@@ -154,10 +152,9 @@ jobs:
               apt-get update && apt-get install -y --no-install-recommends git binutils
               git config --global --add safe.directory /src
               python -m pip install --upgrade pip build
-              pip install -r requirements.txt -r requirements-dev.txt
               rm -rf dist build
               python -m build --wheel
-              pip install --no-deps dist/*.whl
+              for whl in dist/*.whl; do pip install "${whl}[dev]"; done
               pyinstaller \
                 --onefile \
                 --name nanolayer \

@@ -73,12 +73,11 @@ jobs:
 
               git config --global --add safe.directory /work
 
-              python -m pip install --upgrade pip
-              pip install -r requirements.txt -r requirements-dev.txt
+              python -m pip install --upgrade pip build
 
               rm -rf dist build
               python -m build --wheel
-              pip install --no-deps dist/*.whl
+              for whl in dist/*.whl; do python -m pip install "${whl}[dev]"; done
               pyinstaller \
                 --onefile \
                 --name "$BINARY_NAME" \

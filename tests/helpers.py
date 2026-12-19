@@ -1,12 +1,12 @@
 import json
 import os
 import platform
-import shutil
 import site
 import stat
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 from typing import Optional
 
@@ -60,6 +60,13 @@ def _write_executable(path: Path, content: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+def _load_runtime_dependencies(repo_root: str) -> list[str]:
+    pyproject_path = Path(repo_root, "pyproject.toml")
+    with pyproject_path.open("rb") as f:
+        data = tomllib.load(f)
+    return list(data["project"]["dependencies"])
+
+
 def _generate_test_feature(
     output_dir: Path,
     feature_id: str,
@@ -68,7 +75,7 @@ def _generate_test_feature(
     setup_command: str,
     image: str,
     test_command: str,
-    requirements_file: Optional[Path] = None,
+    dependencies: Optional[list[str]] = None,
 ) -> None:
     src_dir = output_dir / "src" / feature_id
     test_dir = output_dir / "test" / feature_id
@@ -87,8 +94,10 @@ def _generate_test_feature(
     )
 
     install_lines = ["#!/bin/sh", "set -e"]
-    if requirements_file is not None:
-        shutil.copyfile(requirements_file, src_dir / "requirements.txt")
+    if dependencies:
+        (src_dir / "requirements.txt").write_text(
+            "\n".join(dependencies) + "\n", encoding="utf-8"
+        )
         install_lines.append(
             "if ! python3 -m pip --version >/dev/null 2>&1; then "
             "if command -v apk >/dev/null 2>&1; then apk add --no-cache python3 py3-pip; "
@@ -188,8 +197,8 @@ def execute_current_python_in_container(
             f"{test_command}"
         )
 
-    requirements_file = (
-        Path(working_tree_dir, "requirements.txt") if needs_native_deps else None
+    dependencies = (
+        _load_runtime_dependencies(working_tree_dir) if needs_native_deps else None
     )
 
     try:
@@ -203,7 +212,7 @@ def execute_current_python_in_container(
                 setup_command=setup_command,
                 image=image,
                 test_command=test_command,
-                requirements_file=requirements_file,
+                dependencies=dependencies,
             )
 
             remote_user_cmd = (
