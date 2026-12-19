@@ -135,9 +135,13 @@ def test_latest_filters_tag_family_before_selecting_channel(monkeypatch, use_git
     monkeypatch.setattr(release_resolver.subprocess, "run", fake_git)
     monkeypatch.setattr(release_resolver, "github_urlopen", fake_api)
 
-    with pytest.raises(ReleaseResolver.ReleaseResolverError, match=r"No stable .*example/multi-product") as error:
-        ReleaseResolver.resolve("latest", repo, family, use_github_api=use_github_api)
-    assert repr(family) in str(error.value)
+    with pytest.raises(ReleaseResolver.ReleaseResolverError, match=r"No .*example/multi-product") as error:
+        ReleaseResolver.resolve("latest", repo, r"^nonexistent-", use_github_api=use_github_api)
+    assert repr(r"^nonexistent-") in str(error.value)
+    # Falls back to prerelease when no stable release has ever existed in the tag family.
+    assert ReleaseResolver.resolve(
+        "latest", repo, family, use_github_api=use_github_api,
+    ) == "cli-v2.0.0-rc.2"
     assert ReleaseResolver.resolve(
         "latest", repo, family, use_github_api=use_github_api, prerelease=True,
     ) == "cli-v2.0.0-rc.2"

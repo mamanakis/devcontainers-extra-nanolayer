@@ -153,7 +153,7 @@ class GHReleaseInstaller:
                 filter_assets_by_bitness=filter_assets_by_bitness,
                 filter_assets_by_platform=filter_assets_by_platform,
                 filter_assets_by_misc=filter_assets_by_misc,
-                stable_only=version == "latest" and not prerelease,
+                stable_only=False,
             )
         except AssetResolver.NoReleaseError:
             release_version = ReleaseResolver.resolve(

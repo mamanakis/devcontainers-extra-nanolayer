@@ -265,7 +265,7 @@ def _assert_tie(repo, tag, binary, expected, kind):
     return message
 
 
-def test_opentofu_discards_sidecars_but_keeps_format_tie_in_any_order(
+def test_opentofu_discards_sidecars_and_prefers_tar_gz_in_any_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Compact filename subset from release_assets.csv; no upstream data fetched.
@@ -273,30 +273,46 @@ def test_opentofu_discards_sidecars_but_keeps_format_tie_in_any_order(
     assets = payloads + [
         name + suffix for name in payloads for suffix in (".sig", ".pem", ".gpgsig")
     ] + ["tofu_1.13.12_linux_arm64.zip"]
-    messages = []
     for order in (assets, assets[::-1]):
         _mock_env(monkeypatch, LinuxInformationDesk.Architecture.x86_64, order)
-        messages.append(_assert_tie("opentofu/opentofu", "v1.13.12", "tofu", payloads, "format-only tie"))
-    assert messages[0] == messages[1]
+        assert AssetResolver.resolve("opentofu/opentofu", "v1.13.12", ["tofu"]).name == payloads[0]
     assert AssetResolver.resolve(
         "opentofu/opentofu", "v1.13.12", ["tofu"], asset_regex=r"\.zip$"
     ).name == payloads[1]
 
 
 @pytest.mark.parametrize(
-    "repo,tag,binary,expected,excluded,kind",
+    "repo,tag,binary,candidates,excluded,expected",
     [
         (
             "jdx/mise", "v2026.12.11", "mise",
             ["mise-v2026.12.11-linux-x64" + suffix for suffix in ("", ".tar.gz", ".tar.xz", ".tar.zst")],
             ["mise.bash", "mise-v2026.12.11-linux-arm64.tar.gz", "mise-v2026.12.11-linux-x64-musl.tar.gz"],
-            "format-only tie",
+            "mise-v2026.12.11-linux-x64.tar.gz",
         ),
         (
             "koalaman/shellcheck", "v0.12.0", "shellcheck",
-            ["shellcheck-v0.12.0.linux.x86_64.tar.gz", "shellcheck-v0.12.0.linux.x86_64.tar.xz"],
-            ["shellcheck-v0.12.0.linux.aarch64.tar.gz"], "format-only tie",
+            ["shellcheck-v0.12.0.linux.x86_64.tar.xz", "shellcheck-v0.12.0.linux.x86_64.tar.gz"],
+            ["shellcheck-v0.12.0.linux.aarch64.tar.gz"],
+            "shellcheck-v0.12.0.linux.x86_64.tar.gz",
         ),
+        (
+            "example/zip-vs-xz", "v1.0.0", "tool",
+            ["tool-linux-x86_64.tar.xz", "tool-linux-x86_64.zip"],
+            [],
+            "tool-linux-x86_64.zip",
+        ),
+    ],
+    ids=["mise-formats", "shellcheck-formats", "zip-over-tar-xz"],
+)
+def test_format_tie_uses_preference_hierarchy(monkeypatch, repo, tag, binary, candidates, excluded, expected):
+    _mock_env(monkeypatch, LinuxInformationDesk.Architecture.x86_64, excluded + candidates)
+    assert AssetResolver.resolve(repo, tag, [binary]).name == expected
+
+
+@pytest.mark.parametrize(
+    "repo,tag,binary,expected,excluded,kind",
+    [
         (
             "oven-sh/bun", "bun-v1.4.5", "bun",
             ["bun-linux-x64" + variant + ".zip" for variant in ("", "-baseline", "-profile", "-baseline-profile")],
@@ -314,9 +330,9 @@ def test_opentofu_discards_sidecars_but_keeps_format_tie_in_any_order(
             ["cloudflared-linux-amd64.deb", "cloudflared-linux-arm64"], "variant tie",
         ),
     ],
-    ids=["mise-formats", "shellcheck-formats", "bun-variants", "opencode-baseline", "cloudflared-fips"],
+    ids=["bun-variants", "opencode-baseline", "cloudflared-fips"],
 )
-def test_reports_format_and_variant_ties(monkeypatch, repo, tag, binary, expected, excluded, kind):
+def test_reports_variant_ties(monkeypatch, repo, tag, binary, expected, excluded, kind):
     _mock_env(monkeypatch, LinuxInformationDesk.Architecture.x86_64, excluded + expected)
     _assert_tie(repo, tag, binary, expected, kind)
 

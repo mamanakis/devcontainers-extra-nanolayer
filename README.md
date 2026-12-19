@@ -82,11 +82,12 @@ Key options:
 - `--force`: Overwrite existing target binaries/libraries.
 - `--no-filter-assets-by-architecture` / `--no-filter-assets-by-platform` / `--no-filter-assets-by-misc` / `--no-filter-assets-by-bitness`: Disable specific built-in asset filters.
 
-`latest` looks only in the requested tag family. By default it reports an error
-when there is no stable candidate, rather than selecting a prerelease.
-`--prerelease` includes prereleases in the candidates; an explicit prerelease
-version pin does not require it. Git tags can only be checked by name; GitHub
-release metadata is used to exclude drafts and, for stable `latest`, prereleases.
+`latest` looks only in the requested tag family. By default it selects the latest
+stable candidate, and only falls back to a prerelease when no stable release has
+ever been published in that tag family. `--prerelease` includes prereleases in
+the candidates even when stable releases exist; an explicit prerelease version pin
+does not require it. Git tags can only be checked by name; GitHub release
+metadata is used to exclude drafts and, for stable `latest`, prereleases.
 
 `--asset-regex` narrows filenames; even a unique match must pass enabled checks.
 `--no-filter-assets-by-architecture` disables architecture checks and preferences;
@@ -104,9 +105,10 @@ remain eligible when no marker rules them out; absence of a marker is not proof
 of compatibility or static linking. Selection uses filenames, not an ELF or
 archive-content compatibility check.
 
-Same-target archive formats and variants (for example baseline, profiling, or
-FIPS) are not ranked. If multiple candidates survive, use `--asset-regex` to
-name the intended asset. Multiple executable names in one command must come
+On format-only ties for the same target stem, `.tar.gz`/`.tgz` is preferred,
+followed by `.zip`, `.tar.xz`/`.txz`, and `.tar.bz2`/`.tbz2`. Variants (for
+example baseline, profiling, or FIPS) are not ranked. If multiple variants
+survive, use `--asset-regex` to name the intended asset. Multiple executable names in one command must come
 from a single archive; nanolayer checks the archive for those members. If
 filenames indicate separate components, install them in separate commands, or
 use `--asset-regex` to point to a verified shared archive if one exists.

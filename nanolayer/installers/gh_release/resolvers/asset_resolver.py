@@ -36,9 +36,24 @@ class AssetResolver:
     GENERIC_ARM = r"arm(?![_-]64)|(?:gnu|musl)?eabi(?:hf)?"
     GLIBC = r"gnu(?:eabi(?:hf)?|abi64|abin32)?|glibc(?:\d+)?"
     MUSL = r"musl(?:eabi(?:hf)?)?"
-    # Used only in diagnostics; format is not a tiebreaker.
     ARCHIVE_SUFFIX = re.compile(
         r"(?i)(?:\.tar\.(?:gz|bz2|xz|zst)|\.(?:tar|tgz|tbz2|txz|zip|gz|bz2|xz|zst))$"
+    )
+    FORMAT_PREFERENCE_ORDER = (
+        ".tar.gz",
+        ".tgz",
+        ".zip",
+        ".tar.xz",
+        ".txz",
+        ".tar.bz2",
+        ".tbz2",
+        ".tar",
+        ".gz",
+        ".bz2",
+        ".xz",
+        "",
+        ".tar.zst",
+        ".zst",
     )
 
     VARIANT_SUFFIX = re.compile(
@@ -239,6 +254,7 @@ class AssetResolver:
                 compatible.append(asset)
             else:
                 rejected.append(f"{name!r}: {reason}")
+                print(f"'{name}' filtered out: {reason}")
                 logger.debug("Rejected %s: %s", name, reason)
         if not compatible:
             details = "; ".join(sorted(rejected)) or "release has no assets"
@@ -298,8 +314,17 @@ class AssetResolver:
             candidates = sorted(asset.name for asset in assets)
             stems = {cls.ARCHIVE_SUFFIX.sub("", name) for name in candidates}
             if len(stems) == 1 and len(set(candidates)) > 1:
-                tie = "format-only tie"
-            elif len(stems) > 1 and len({cls.VARIANT_SUFFIX.sub("", stem) for stem in stems}) == 1:
+                def format_rank(asset: "AssetResolver.ReleaseAsset") -> tuple[int, str]:
+                    match = cls.ARCHIVE_SUFFIX.search(asset.name)
+                    suffix = match.group(0).lower() if match else ""
+                    try:
+                        rank = cls.FORMAT_PREFERENCE_ORDER.index(suffix)
+                    except ValueError:
+                        rank = len(cls.FORMAT_PREFERENCE_ORDER)
+                    return (rank, asset.name)
+
+                return min(assets, key=format_rank)
+            if len(stems) > 1 and len({cls.VARIANT_SUFFIX.sub("", stem) for stem in stems}) == 1:
                 tie = "variant tie"
             else:
                 tie = "unresolved component or variant tie"
