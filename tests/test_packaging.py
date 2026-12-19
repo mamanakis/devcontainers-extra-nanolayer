@@ -129,4 +129,5 @@ def test_build_upload_and_install_from_local_pypi(tmp_path: Path) -> None:
         try:
             server.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            server.kill()            server.wait(timeout=5)
+            server.kill()
+            server.wait(timeout=5)
